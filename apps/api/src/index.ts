@@ -1,9 +1,25 @@
 // apps/api/src/index.ts
 // purpose: hono app entry point
 
-try {
-  process.loadEnvFile?.();
-} catch {}
+import path from 'node:path';
+
+const envCandidates: Array<string | undefined> = [
+  undefined,
+  typeof __dirname !== 'undefined'
+    ? path.resolve(__dirname, '../.env')
+    : path.resolve(process.cwd(), 'apps/api/.env'),
+];
+
+for (const envPath of envCandidates) {
+  if (process.env.DATABASE_URL) break;
+  try {
+    if (envPath) {
+      process.loadEnvFile?.(envPath);
+    } else {
+      process.loadEnvFile?.();
+    }
+  } catch {}
+}
 
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
