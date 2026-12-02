@@ -1,7 +1,7 @@
 // apps/api/test/auth.test.ts
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import app from '../src/index.js';
+import app, { resolveCorsOrigin } from '../src/index.js';
 import { db } from '../src/db.js';
 import { signToken } from '../src/lib/jwt.js';
 import { _resetRateLimitsForTesting } from '../src/routes/auth.js';
@@ -445,6 +445,38 @@ describe('Authentication & Authorization', () => {
           delete process.env.JWT_SECRET;
         }
       }
+    });
+  });
+
+  describe('CORS Origin Resolution', () => {
+    it('allows localhost, 127.0.0.1, and preview ports when CORS_ORIGIN is unset', async () => {
+      assert.equal(resolveCorsOrigin('http://localhost:5173', undefined, 'development'), 'http://localhost:5173');
+      assert.equal(resolveCorsOrigin('http://127.0.0.1:5173', undefined, 'development'), 'http://127.0.0.1:5173');
+      assert.equal(resolveCorsOrigin('http://localhost:5174', undefined, 'development'), 'http://localhost:5174');
+      assert.equal(resolveCorsOrigin('http://localhost:4173', undefined, 'production'), 'http://localhost:4173');
+      assert.equal(resolveCorsOrigin('https://evil.example.com', undefined, 'development'), null);
+
+      const res = await app.request('/auth/signin', {
+        method: 'OPTIONS',
+        headers: {
+          Origin: 'http://127.0.0.1:5173',
+          'Access-Control-Request-Method': 'POST',
+          'Access-Control-Request-Headers': 'Content-Type',
+        },
+      });
+      assert.equal(res.status, 204);
+      assert.equal(res.headers.get('access-control-allow-origin'), 'http://127.0.0.1:5173');
+    });
+
+    it('normalizes trailing slashes in CORS_ORIGIN and blocks unlisted production origins', () => {
+      assert.equal(
+        resolveCorsOrigin('https://forgeai.vercel.app', 'https://forgeai.vercel.app/', 'production'),
+        'https://forgeai.vercel.app',
+      );
+      assert.equal(
+        resolveCorsOrigin('https://evil.example.com', 'https://forgeai.vercel.app/', 'production'),
+        null,
+      );
     });
   });
 });

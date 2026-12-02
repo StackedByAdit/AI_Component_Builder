@@ -24,6 +24,7 @@ import { AuthForm } from '../src/components/auth-form.tsx';
 import { AuthProvider } from '../src/context/auth.tsx';
 import { LandingPage } from '../src/components/landing/landing-page.tsx';
 import { pathToRoute } from '../src/lib/navigation.ts';
+import { resolveApiBaseUrl, formatApiError } from '../src/lib/api.ts';
 import type { GenerationState } from '../src/types.ts';
 
 describe('Frontend Critical Behaviour', () => {
@@ -468,6 +469,23 @@ describe('Frontend Critical Behaviour', () => {
       assert.ok(signup.includes('ForgeAI'));
       assert.ok(!signin.includes('AI Component Builder'));
       assert.ok(!signup.includes('AI Component Builder'));
+    });
+  });
+
+  describe('API URL & Network Error Formatting', () => {
+    it('resolves configured API URLs without trailing slash and falls back locally', () => {
+      assert.equal(resolveApiBaseUrl('https://api.example.com/'), 'https://api.example.com');
+      assert.equal(resolveApiBaseUrl(undefined, 'https://node-api.example.com///'), 'https://node-api.example.com');
+      assert.equal(resolveApiBaseUrl('   ', ''), 'http://localhost:3001');
+    });
+
+    it('formats browser network errors with the target API URL while preserving API errors', () => {
+      const networkMsg = formatApiError(new TypeError('Failed to fetch'), 'Signin failed', 'https://api.example.com');
+      assert.ok(networkMsg.includes('https://api.example.com'));
+      assert.ok(networkMsg.includes('CORS'));
+
+      const apiMsg = formatApiError(new Error('Invalid credentials'), 'Signin failed', 'https://api.example.com');
+      assert.equal(apiMsg, 'Invalid credentials');
     });
   });
 });

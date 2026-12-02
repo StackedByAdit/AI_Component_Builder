@@ -75,18 +75,22 @@ authRouter.post('/signup', async (c) => {
     return c.json({ error: 'Passwords do not match' }, 400);
   }
 
-  const exists = await db.user.findUnique({ where: { email } });
-  if (exists) return c.json({ error: 'Email already in use' }, 400);
+  try {
+    const exists = await db.user.findUnique({ where: { email } });
+    if (exists) return c.json({ error: 'Email already in use' }, 400);
 
-  const hashed = await bcrypt.hash(password, 10);
-  const user = await db.user.create({ data: { email, password: hashed } });
+    const hashed = await bcrypt.hash(password, 10);
+    const user = await db.user.create({ data: { email, password: hashed } });
 
-  const token = signToken(user.id);
-  const res: AuthResponse = {
-    token,
-    user: { id: user.id, email: user.email, createdAt: user.createdAt.getTime() },
-  };
-  return c.json(res, 201);
+    const token = signToken(user.id);
+    const res: AuthResponse = {
+      token,
+      user: { id: user.id, email: user.email, createdAt: user.createdAt.getTime() },
+    };
+    return c.json(res, 201);
+  } catch {
+    return c.json({ error: 'Failed to create account' }, 500);
+  }
 });
 
 authRouter.post('/signin', async (c) => {
@@ -111,26 +115,30 @@ authRouter.post('/signin', async (c) => {
     return c.json({ error: 'Too many failed login attempts. Please try again later.' }, 429);
   }
 
-  const user = await db.user.findUnique({ where: { email } });
-  if (!user) {
-    recordFailedAttempt(rateLimitKey);
-    return c.json({ error: 'Invalid credentials' }, 401);
+  try {
+    const user = await db.user.findUnique({ where: { email } });
+    if (!user) {
+      recordFailedAttempt(rateLimitKey);
+      return c.json({ error: 'Invalid credentials' }, 401);
+    }
+
+    const valid = await bcrypt.compare(password, user.password);
+    if (!valid) {
+      recordFailedAttempt(rateLimitKey);
+      return c.json({ error: 'Invalid credentials' }, 401);
+    }
+
+    clearRateLimit(rateLimitKey);
+
+    const token = signToken(user.id);
+    const res: AuthResponse = {
+      token,
+      user: { id: user.id, email: user.email, createdAt: user.createdAt.getTime() },
+    };
+    return c.json(res);
+  } catch {
+    return c.json({ error: 'Failed to sign in' }, 500);
   }
-
-  const valid = await bcrypt.compare(password, user.password);
-  if (!valid) {
-    recordFailedAttempt(rateLimitKey);
-    return c.json({ error: 'Invalid credentials' }, 401);
-  }
-
-  clearRateLimit(rateLimitKey);
-
-  const token = signToken(user.id);
-  const res: AuthResponse = {
-    token,
-    user: { id: user.id, email: user.email, createdAt: user.createdAt.getTime() },
-  };
-  return c.json(res);
 });
 
 authRouter.get('/me', requireAuth, async (c) => {

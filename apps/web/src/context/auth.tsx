@@ -3,7 +3,7 @@
 
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 import type { AuthState, SignupRequest, SigninRequest } from '@repo/types';
-import { API_BASE_URL } from '../lib/api';
+import { API_BASE_URL, formatApiError } from '../lib/api';
 
 const API = API_BASE_URL;
 
@@ -105,7 +105,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       localStorage.setItem('user', JSON.stringify(json.user));
       setAuth({ status: 'authenticated', token: json.token, user: json.user });
     } catch (err) {
-      setAuth({ status: 'error', message: err instanceof Error ? err.message : 'Signup failed' });
+      setAuth({ status: 'error', message: formatApiError(err, 'Signup failed', API) });
       throw err;
     }
   }, []);
@@ -124,7 +124,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       localStorage.setItem('user', JSON.stringify(json.user));
       setAuth({ status: 'authenticated', token: json.token, user: json.user });
     } catch (err) {
-      setAuth({ status: 'error', message: err instanceof Error ? err.message : 'Signin failed' });
+      setAuth({ status: 'error', message: formatApiError(err, 'Signin failed', API) });
       throw err;
     }
   }, []);

@@ -6,7 +6,7 @@ import { useAuth } from './context/auth';
 import { AuthForm } from './components/auth-form';
 import { LandingPage } from './components/landing/landing-page';
 import { BrandMark } from './components/brand-mark';
-import { API_BASE_URL } from './lib/api';
+import { API_BASE_URL, formatApiError } from './lib/api';
 import { navigate, pathToRoute, ROUTE_TITLES, type AppRoute } from './lib/navigation';
 
 export const App = () => {
@@ -83,7 +83,7 @@ export const App = () => {
       const data = await response.json();
       setSavedComponents(Array.isArray(data) ? data : []);
     } catch (err: unknown) {
-      setSavedError(err instanceof Error ? err.message : 'Failed to load saved components');
+      setSavedError(formatApiError(err, 'Failed to load saved components'));
     } finally {
       setIsLoadingSaved(false);
     }
@@ -108,7 +108,7 @@ export const App = () => {
         })
         .catch((err: unknown) => {
           if (isMounted) {
-            setSavedError(err instanceof Error ? err.message : 'Failed to load saved components');
+            setSavedError(formatApiError(err, 'Failed to load saved components'));
           }
         });
     }
@@ -184,7 +184,7 @@ export const App = () => {
           return;
         }
 
-        const message = err instanceof Error ? err.message : 'Generation failed';
+        const message = formatApiError(err, 'Generation failed');
         setGenerationState({ status: 'error', message });
       } finally {
         if (currentRequestId === requestIdRef.current) {
@@ -235,7 +235,7 @@ export const App = () => {
       setIsSaved(true);
       await fetchSavedComponents();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to save component');
+      alert(formatApiError(err, 'Failed to save component'));
     } finally {
       isSavingRef.current = false;
       setIsSaving(false);
@@ -266,7 +266,7 @@ export const App = () => {
           setIsSaved(false);
         }
       } catch (err: unknown) {
-        alert(err instanceof Error ? err.message : 'Failed to delete component');
+        alert(formatApiError(err, 'Failed to delete component'));
       }
     },
     [auth, selectedComponentId, signout],
